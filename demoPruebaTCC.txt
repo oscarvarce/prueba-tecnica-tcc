@@ -25,11 +25,8 @@
    Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:8080/api/v1/eventos-guia" -Method POST -ContentType "application/json" 
    -Body '{"numeroGuia":"GUIA-DEMO","estado":"EN_RUTA","fechaEvento":"2026-09-03T10:30:00","ubicacion":"Bogota"}'
 
-8. Prueba Idempotencia 1
+8. Prueba Idempotencia
 
 	Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:8080/api/v1/eventos-guia" -Method POST -ContentType "application/json" 
 	-Body '{"numeroGuia":"GUIA-DUPLICADO","estado":"ENTREGADO","fechaEvento":"2026-09-01T10:30:00","ubicacion":"Cali"}'
-	
-9. Prueba Desarrollo con test para varios estados e idempotencia
-	.\test-idempotencia.ps1
 ====================================
