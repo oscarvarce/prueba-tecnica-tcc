@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>InMemoryIdempotenciaRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Servicio de Eventos de Guía TCC</a> &gt; <a href="index.source.html" class="el_package">com.tcc.eventos.infrastructure.persistence</a> &gt; <span class="el_source">InMemoryIdempotenciaRepository.java</span></div><h1>InMemoryIdempotenciaRepository.java</h1><pre class="source lang-java linenums">package com.tcc.eventos.infrastructure.persistence;
+
+import com.tcc.eventos.application.port.out.IdempotenciaRepository;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Repository;
+
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Implementación en memoria de idempotencia usando ConcurrentHashMap.
+ * 
+ * USO: Desarrollo local, pruebas unitarias, demos.
+ * 
+ * DECISIÓN: ConcurrentHashMap garantiza thread-safety sin bloqueos globales.
+ * En producción se reemplaza por RedisIdempotenciaRepository o JpaIdempotenciaRepository.
+ */
+@Repository
+@Profile(&quot;!prod&quot;)
+<span class="fc" id="L21">public class InMemoryIdempotenciaRepository implements IdempotenciaRepository {</span>
+
+<span class="fc" id="L23">    private final Set&lt;UUID&gt; eventosProcesados = ConcurrentHashMap.newKeySet();</span>
+
+    @Override
+    public boolean existe(UUID eventId) {
+<span class="fc" id="L27">        return eventosProcesados.contains(eventId);</span>
+    }
+
+    @Override
+    public boolean marcarProcesado(UUID eventId) {
+<span class="fc" id="L32">        return eventosProcesados.add(eventId);</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

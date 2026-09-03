@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>KafkaProducerConfig.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Servicio de Eventos de Guía TCC</a> &gt; <a href="index.source.html" class="el_package">com.tcc.eventos.infrastructure.config</a> &gt; <span class="el_source">KafkaProducerConfig.java</span></div><h1>KafkaProducerConfig.java</h1><pre class="source lang-java linenums">package com.tcc.eventos.infrastructure.config;
+
+import com.tcc.eventos.domain.EventoGuia;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.support.serializer.JsonSerializer;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Configuración de Kafka Producer con settings de producción.
+ * 
+ * PROPIEDADES CLAVE:
+ * - ACKS_ALL: durabilidad máxima (espera todas las réplicas in-sync)
+ * - ENABLE_IDEMPOTENCE: previene duplicados en reintentos del producer
+ * - RETRIES + RETRY_BACKOFF: tolerancia a fallos transitorios
+ * - BATCH_SIZE + LINGER_MS: throughput optimizado
+ */
+@Configuration
+@ConditionalOnProperty(name = &quot;app.kafka.enabled&quot;, havingValue = &quot;true&quot;, matchIfMissing = true)
+<span class="fc" id="L29">public class KafkaProducerConfig {</span>
+
+    @Value(&quot;${spring.kafka.bootstrap-servers:localhost:9092}&quot;)
+    private String bootstrapServers;
+
+    @Bean
+    public ProducerFactory&lt;String, EventoGuia&gt; producerFactory() {
+<span class="fc" id="L36">        Map&lt;String, Object&gt; config = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L37">        config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);</span>
+<span class="fc" id="L38">        config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);</span>
+<span class="fc" id="L39">        config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);</span>
+
+        // Settings de producción
+<span class="fc" id="L42">        config.put(ProducerConfig.ACKS_CONFIG, &quot;all&quot;);</span>
+<span class="fc" id="L43">        config.put(ProducerConfig.RETRIES_CONFIG, 3);</span>
+<span class="fc" id="L44">        config.put(ProducerConfig.RETRY_BACKOFF_MS_CONFIG, 1000);</span>
+<span class="fc" id="L45">        config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);</span>
+<span class="fc" id="L46">        config.put(ProducerConfig.BATCH_SIZE_CONFIG, 16384);</span>
+<span class="fc" id="L47">        config.put(ProducerConfig.LINGER_MS_CONFIG, 5);</span>
+
+<span class="fc" id="L49">        return new DefaultKafkaProducerFactory&lt;&gt;(config);</span>
+    }
+
+    @Bean
+    public KafkaTemplate&lt;String, EventoGuia&gt; kafkaTemplate() {
+<span class="fc" id="L54">        return new KafkaTemplate&lt;&gt;(producerFactory());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>

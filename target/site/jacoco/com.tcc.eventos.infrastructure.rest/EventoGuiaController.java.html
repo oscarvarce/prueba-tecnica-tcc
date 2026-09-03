@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventoGuiaController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Servicio de Eventos de Guía TCC</a> &gt; <a href="index.source.html" class="el_package">com.tcc.eventos.infrastructure.rest</a> &gt; <span class="el_source">EventoGuiaController.java</span></div><h1>EventoGuiaController.java</h1><pre class="source lang-java linenums">package com.tcc.eventos.infrastructure.rest;
+
+import com.tcc.eventos.application.port.in.PublicarEventoUseCase;
+import com.tcc.eventos.domain.EventoGuia;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.LocalDateTime;
+
+/**
+ * Controlador REST: adaptador primario que expone el caso de uso al mundo exterior.
+ * 
+ * ENDPOINT: POST /api/v1/eventos-guia
+ * 
+ * OBSERVABILIDAD: Contadores de métricas para eventos recibidos, publicados y duplicados.
+ * En producción estas métricas se exportan a Prometheus y se visualizan en Grafana.
+ */
+<span class="fc" id="L24">@Slf4j</span>
+@RestController
+@RequestMapping(&quot;/api/v1/eventos-guia&quot;)
+<span class="fc" id="L27">@RequiredArgsConstructor</span>
+public class EventoGuiaController {
+
+    private final PublicarEventoUseCase publicarEventoUseCase;
+    private final MeterRegistry meterRegistry;
+
+    @PostMapping
+    public ResponseEntity&lt;EventoGuiaResponse&gt; recibirEvento(@Valid @RequestBody EventoGuiaRequest request) {
+
+        // Métrica: contar eventos recibidos
+<span class="fc" id="L37">        Counter.builder(&quot;eventos_guia_recibidos&quot;)</span>
+<span class="fc" id="L38">                .tag(&quot;estado&quot;, request.getEstado().name())</span>
+<span class="fc" id="L39">                .register(meterRegistry)</span>
+<span class="fc" id="L40">                .increment();</span>
+
+<span class="fc" id="L42">        log.info(&quot;POST /api/v1/eventos-guia - Guía: {}, Estado: {}&quot;, </span>
+<span class="fc" id="L43">                 request.getNumeroGuia(), request.getEstado());</span>
+
+        // Mapeo DTO -&gt; Dominio
+<span class="fc" id="L46">        EventoGuia evento = EventoGuia.crear(</span>
+<span class="fc" id="L47">                request.getNumeroGuia(),</span>
+<span class="fc" id="L48">                request.getEstado(),</span>
+<span class="fc" id="L49">                request.getFechaEvento(),</span>
+<span class="fc" id="L50">                request.getUbicacion(),</span>
+<span class="fc" id="L51">                request.getNovedad()</span>
+        );
+
+<span class="fc" id="L54">        boolean publicado = publicarEventoUseCase.publicar(evento);</span>
+
+<span class="pc bpc" id="L56" title="1 of 2 branches missed.">        if (publicado) {</span>
+<span class="fc" id="L57">            Counter.builder(&quot;eventos_guia_publicados&quot;)</span>
+<span class="fc" id="L58">                    .tag(&quot;estado&quot;, request.getEstado().name())</span>
+<span class="fc" id="L59">                    .register(meterRegistry)</span>
+<span class="fc" id="L60">                    .increment();</span>
+
+<span class="fc" id="L62">            return ResponseEntity.status(HttpStatus.CREATED)</span>
+<span class="fc" id="L63">                    .body(EventoGuiaResponse.builder()</span>
+<span class="fc" id="L64">                            .eventId(evento.getEventId())</span>
+<span class="fc" id="L65">                            .numeroGuia(evento.getNumeroGuia())</span>
+<span class="fc" id="L66">                            .publicado(true)</span>
+<span class="fc" id="L67">                            .mensaje(&quot;Evento publicado exitosamente&quot;)</span>
+<span class="fc" id="L68">                            .build());</span>
+        } else {
+<span class="nc" id="L70">            Counter.builder(&quot;eventos_guia_duplicados&quot;)</span>
+<span class="nc" id="L71">                    .tag(&quot;estado&quot;, request.getEstado().name())</span>
+<span class="nc" id="L72">                    .register(meterRegistry)</span>
+<span class="nc" id="L73">                    .increment();</span>
+
+<span class="nc" id="L75">            return ResponseEntity.status(HttpStatus.CONFLICT)</span>
+<span class="nc" id="L76">                    .body(EventoGuiaResponse.builder()</span>
+<span class="nc" id="L77">                            .eventId(evento.getEventId())</span>
+<span class="nc" id="L78">                            .numeroGuia(evento.getNumeroGuia())</span>
+<span class="nc" id="L79">                            .publicado(false)</span>
+<span class="nc" id="L80">                            .mensaje(&quot;Evento duplicado ignorado (idempotencia)&quot;)</span>
+<span class="nc" id="L81">                            .build());</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.11.202310140853</span></div></body></html>
