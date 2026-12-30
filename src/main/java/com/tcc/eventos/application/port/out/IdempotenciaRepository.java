@@ -14,17 +14,28 @@ import java.util.UUID;
             collision-resistant y no requiere coordinación entre nodos.
  */
 public interface IdempotenciaRepository {
+
     /**
-     * Verifica si un evento ya fue procesado.
-     * @param eventId ID del evento
-     * @return true si ya fue procesado
+     * Intenta reservar de forma atómica un evento como EN_PROCESO antes de publicarlo.
+     *
+     * @param eventId Identificador único del evento
+     * @return true si se reservó por primera vez, false si ya estaba en proceso o procesado
      */
-    boolean existe(UUID eventId);
-    
+    boolean intentarReservar(UUID eventId);
+
     /**
-     * Marca un evento como procesado.
-     * @param eventId ID del evento
-     * @return true si se marcó exitosamente (era nuevo)
+     * Marca el evento como PROCESADO de forma definitiva tras la confirmación del broker.
+     *
+     * @param eventId Identificador único del evento
      */
-    boolean marcarProcesado(UUID eventId);
+    void confirmarProcesado(UUID eventId);
+
+    /**
+     * Libera la reserva EN_PROCESO si falló la publicación en el broker,
+     * permitiendo que el cliente reintente con el mismo eventId.
+     * Nunca debe eliminar un evento ya confirmado como PROCESADO.
+     *
+     * @param eventId Identificador único del evento
+     */
+    void liberarReserva(UUID eventId);
 }

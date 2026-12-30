@@ -11,8 +11,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
-
 /**
  * Controlador REST: adaptador primario que expone el caso de uso al mundo exterior.
  * 
@@ -42,8 +40,9 @@ public class EventoGuiaController {
         log.info("POST /api/v1/eventos-guia - Guía: {}, Estado: {}", 
                  request.getNumeroGuia(), request.getEstado());
 
-        // Mapeo DTO -> Dominio
-        EventoGuia evento = EventoGuia.crear(
+        // Mapeo DTO -> Dominio preservando el eventId enviado por el cliente
+        EventoGuia evento = EventoGuia.crearConId(
+                request.getEventId(),
                 request.getNumeroGuia(),
                 request.getEstado(),
                 request.getFechaEvento(),

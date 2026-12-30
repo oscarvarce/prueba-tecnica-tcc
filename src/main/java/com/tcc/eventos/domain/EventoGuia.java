@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.ToString;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -32,12 +33,20 @@ public class EventoGuia {
 
     /**
      * Factory method que genera automáticamente el eventId.
-     * Garantiza que TODO evento tiene un identificador único desde su creación.
+     * Útil para pruebas o casos donde aún no existe un identificador externo.
      */
     public static EventoGuia crear(String numeroGuia, EstadoGuia estado,
                                     LocalDateTime fechaEvento, String ubicacion, String novedad) {
+        return crearConId(UUID.randomUUID(), numeroGuia, estado, fechaEvento, ubicacion, novedad);
+    }
+
+    /**
+     * Factory method que preserva el eventId provisto por el emisor para idempotencia.
+     */
+    public static EventoGuia crearConId(UUID eventId, String numeroGuia, EstadoGuia estado,
+                                        LocalDateTime fechaEvento, String ubicacion, String novedad) {
         return EventoGuia.builder()
-                .eventId(UUID.randomUUID())
+                .eventId(Objects.requireNonNull(eventId, "El eventId no puede ser nulo"))
                 .numeroGuia(numeroGuia)
                 .estado(estado)
                 .fechaEvento(fechaEvento)

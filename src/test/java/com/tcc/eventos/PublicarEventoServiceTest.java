@@ -19,6 +19,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+/**
+ * Test unitario del caso de uso.
+ * ESTRATEGIA: Testeamos la logica de negocio sin Spring, solo con Mockito.
+ */
 @ExtendWith(MockitoExtension.class)
 class PublicarEventoServiceTest {
 
@@ -40,16 +44,14 @@ class PublicarEventoServiceTest {
         EventoGuia evento = EventoGuia.crear("GUIA-001", EstadoGuia.EN_RUTA,
                 LocalDateTime.now(), "Bogota", null);
 
-        // ✅ El evento NO existe
-        when(idempotenciaRepository.existe(evento.getEventId())).thenReturn(false);
-        // ✅ Marcar como procesado (simula éxito)
-        when(idempotenciaRepository.marcarProcesado(evento.getEventId())).thenReturn(true);
+        when(idempotenciaRepository.intentarReservar(evento.getEventId())).thenReturn(true);
 
         boolean resultado = service.publicar(evento);
 
         assertThat(resultado).isTrue();
         verify(eventoPublisher).publicar(evento);
-        verify(idempotenciaRepository).marcarProcesado(evento.getEventId());
+        verify(idempotenciaRepository).confirmarProcesado(evento.getEventId());
+        verify(idempotenciaRepository, never()).liberarReserva(any());
     }
 
     @Test
@@ -57,31 +59,29 @@ class PublicarEventoServiceTest {
         EventoGuia evento = EventoGuia.crear("GUIA-002", EstadoGuia.ENTREGADO,
                 LocalDateTime.now(), "Medellin", null);
 
-        // ✅ El evento YA existe (duplicado)
-        when(idempotenciaRepository.existe(evento.getEventId())).thenReturn(true);
+        when(idempotenciaRepository.intentarReservar(evento.getEventId())).thenReturn(false);
 
         boolean resultado = service.publicar(evento);
 
         assertThat(resultado).isFalse();
         verify(eventoPublisher, never()).publicar(any());
-        verify(idempotenciaRepository, never()).marcarProcesado(any());
+        verify(idempotenciaRepository, never()).confirmarProcesado(any());
+        verify(idempotenciaRepository, never()).liberarReserva(any());
     }
 
     @Test
-    void debeLanzarExcepcionSiFallaPublicacion() {
+    void debeLiberarReservaYLanzarExcepcionSiFallaPublicacion() {
         EventoGuia evento = EventoGuia.crear("GUIA-003", EstadoGuia.NOVEDAD,
                 LocalDateTime.now(), "Cali", "Direccion incorrecta");
 
-        // ✅ El evento NO existe
-        when(idempotenciaRepository.existe(evento.getEventId())).thenReturn(false);
-        // ✅ Simular que la publicación falla
+        when(idempotenciaRepository.intentarReservar(evento.getEventId())).thenReturn(true);
         doThrow(new RuntimeException("Kafka caido")).when(eventoPublisher).publicar(evento);
 
         assertThatThrownBy(() -> service.publicar(evento))
                 .isInstanceOf(EventoPublicacionException.class)
                 .hasMessageContaining("Kafka caido");
 
-        // ✅ Verificar que NO se marcó como procesado
-        verify(idempotenciaRepository, never()).marcarProcesado(any());
+        verify(idempotenciaRepository).liberarReserva(evento.getEventId());
+        verify(idempotenciaRepository, never()).confirmarProcesado(any());
     }
 }

@@ -39,6 +39,7 @@ app:
   kafka:
     topic: eventos-guia
     enabled: true
+    send-timeout-seconds: 5
 
 # Observabilidad
 management:

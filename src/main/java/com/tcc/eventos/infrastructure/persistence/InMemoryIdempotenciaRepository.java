@@ -4,7 +4,6 @@ import com.tcc.eventos.application.port.out.IdempotenciaRepository;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
 
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -17,18 +16,28 @@ import java.util.concurrent.ConcurrentHashMap;
  * En producción se reemplaza por RedisIdempotenciaRepository o JpaIdempotenciaRepository.
  */
 @Repository
-@Profile("!prod")
+@Profile("!prod & !jpa")
 public class InMemoryIdempotenciaRepository implements IdempotenciaRepository {
 
-    private final Set<UUID> eventosProcesados = ConcurrentHashMap.newKeySet();
+    private enum Estado {
+        EN_PROCESO,
+        PROCESADO
+    }
+
+    private final ConcurrentHashMap<UUID, Estado> eventos = new ConcurrentHashMap<>();
 
     @Override
-    public boolean existe(UUID eventId) {
-        return eventosProcesados.contains(eventId);
+    public boolean intentarReservar(UUID eventId) {
+        return eventos.putIfAbsent(eventId, Estado.EN_PROCESO) == null;
     }
 
     @Override
-    public boolean marcarProcesado(UUID eventId) {
-        return eventosProcesados.add(eventId);
+    public void confirmarProcesado(UUID eventId) {
+        eventos.computeIfPresent(eventId, (id, estado) -> Estado.PROCESADO);
+    }
+
+    @Override
+    public void liberarReserva(UUID eventId) {
+        eventos.remove(eventId, Estado.EN_PROCESO);
     }
 }

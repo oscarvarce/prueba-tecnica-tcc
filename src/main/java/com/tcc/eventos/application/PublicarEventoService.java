@@ -7,16 +7,20 @@ import com.tcc.eventos.domain.EventoGuia;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Servicio de aplicación: orquesta la publicación de eventos con idempotencia.
- * 
- * FLUJO CORREGIDO:
- * 1. Verifica si el evento ya fue procesado (solo lectura)
- * 2. Si es nuevo: publica al broker
- * 3. Si la publicación es exitosa: marca como procesado
- * 4. Si falla: NO marca como procesado (permite reintentos)
+ *
+ * FLUJO (at-least-once con reserva en 2 fases):
+ * 1. Reserva el eventId de forma atómica como EN_PROCESO
+ * 2. Si ya existe (EN_PROCESO o PROCESADO): retorna false (sin duplicar)
+ * 3. Si es nuevo: publica al broker esperando confirmación (ACK)
+ * 4. Si el broker confirma: marca el eventId como PROCESADO
+ * 5. Si falla la publicación: libera la reserva EN_PROCESO para permitir reintento
+ *
+ * NOTA: Si el proceso cae justo entre el ACK de Kafka y confirmarProcesado(),
+ * un reintento puede re-publicar (at-least-once). Para atomicidad estricta en
+ * producción, usar Transactional Outbox Pattern + consumidores idempotentes.
  */
 @Slf4j
 @Service
@@ -28,27 +32,35 @@ public class PublicarEventoService implements PublicarEventoUseCase {
 
     @Override
     public boolean publicar(EventoGuia evento) {
-        log.info("Recibido evento para guía {} con estado {}", 
-             evento.getNumeroGuia(), evento.getEstado());
+        log.info("Recibido evento {} para guía {} con estado {}",
+                 evento.getEventId(), evento.getNumeroGuia(), evento.getEstado());
 
-        // PASO 1: Verificar si ya existe (SOLO LECTURA)
-        if (idempotenciaRepository.existe(evento.getEventId())) {
-            log.warn("Evento duplicado detectado: eventId={}. Ignorando.", evento.getEventId());
+        // PASO 1: Reservar atómicamente el evento antes de publicar
+        boolean reservado = idempotenciaRepository.intentarReservar(evento.getEventId());
+
+        if (!reservado) {
+            log.warn("Evento duplicado o en proceso detectado: eventId={}. Ignorando.", evento.getEventId());
             return false;
-    }
+        }
 
-        // PASO 2: Publicar al broker
+        // PASO 2: Publicar al broker esperando confirmación
         try {
             eventoPublisher.publicar(evento);
-        
-            // PASO 3: SOLO después de publicar exitosamente, marcar como procesado
-            idempotenciaRepository.marcarProcesado(evento.getEventId());
-            log.info("Evento publicado exitosamente: eventId={}", evento.getEventId());
-            return true;
-        
         } catch (Exception e) {
-            log.error("Error publicando evento {}: {}", evento.getEventId(), e.getMessage(), e);
+            log.error("Error publicando evento {}: {}. Liberando reserva para permitir reintento.",
+                    evento.getEventId(), e.getMessage(), e);
+            try {
+                idempotenciaRepository.liberarReserva(evento.getEventId());
+            } catch (Exception releaseEx) {
+                log.error("Error liberando reserva para eventId={}: {}",
+                        evento.getEventId(), releaseEx.getMessage(), releaseEx);
+            }
             throw new EventoPublicacionException("Fallo al publicar evento: " + e.getMessage(), e);
         }
+
+        // PASO 3: Confirmar idempotencia solo después de que el broker confirmó
+        idempotenciaRepository.confirmarProcesado(evento.getEventId());
+        log.info("Evento publicado y confirmado exitosamente: eventId={}", evento.getEventId());
+        return true;
     }
 }

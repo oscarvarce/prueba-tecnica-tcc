@@ -5,8 +5,10 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 /**
@@ -28,7 +30,7 @@ import java.util.UUID;
  */
 @Repository
 @Primary
-@Profile("jpa")
+@Profile({"jpa", "prod"})
 public class JpaIdempotenciaRepository implements IdempotenciaRepository {
 
     private final EventoProcesadoJpaRepository jpaRepository;
@@ -38,21 +40,37 @@ public class JpaIdempotenciaRepository implements IdempotenciaRepository {
     }
 
     @Override
-    public boolean existe(UUID eventId) {
-        return jpaRepository.existsById(eventId);
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean intentarReservar(UUID eventId) {
+        try {
+            EventoProcesadoEntity entity = new EventoProcesadoEntity(
+                    eventId,
+                    EventoProcesadoEntity.EstadoProcesamiento.EN_PROCESO,
+                    LocalDateTime.now()
+            );
+            jpaRepository.saveAndFlush(entity);
+            return true;
+        } catch (DataIntegrityViolationException e) {
+            // El eventId ya existe (EN_PROCESO o PROCESADO)
+            return false;
+        }
     }
 
     @Override
-    @Transactional
-    public boolean marcarProcesado(UUID eventId) {
-        try {
-            EventoProcesadoEntity entity = new EventoProcesadoEntity(eventId, java.time.LocalDateTime.now());
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void confirmarProcesado(UUID eventId) {
+        jpaRepository.findById(eventId).ifPresent(entity -> {
+            entity.setEstado(EventoProcesadoEntity.EstadoProcesamiento.PROCESADO);
+            entity.setFechaProcesamiento(LocalDateTime.now());
             jpaRepository.save(entity);
-            jpaRepository.flush(); // fuerza el INSERT inmediatamente
-            return true;
-        } catch (DataIntegrityViolationException e) {
-            // El eventId ya existe (violación de clave primaria)
-            return false;
-        }
+        });
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void liberarReserva(UUID eventId) {
+        jpaRepository.findById(eventId)
+                .filter(entity -> entity.getEstado() == EventoProcesadoEntity.EstadoProcesamiento.EN_PROCESO)
+                .ifPresent(jpaRepository::delete);
     }
 }
