@@ -42,9 +42,11 @@ docker-compose up --build
 curl -X POST http://localhost:8080/api/v1/eventos-guia \
   -H "Content-Type: application/json" \
   -d '{
+    "eventId": "11111111-1111-1111-1111-111111111111",
     "numeroGuia": "GUIA-123456",
     "estado": "EN_RUTA",
     "fechaEvento": "2026-07-03T10:30:00",
     "ubicacion": "Bogota"
   }'
 ```
+Enviar el mismo `eventId` por segunda vez responde `409 Conflict` (`"publicado": false`).

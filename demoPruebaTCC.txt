@@ -21,12 +21,11 @@
 6. MÉTRICAS
    Invoke-RestMethod http://localhost:8080/actuator/prometheus
 
-7. ENVIAR EVENTO
-   Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:8080/api/v1/eventos-guia" -Method POST -ContentType "application/json" 
-   -Body '{"numeroGuia":"GUIA-DEMO","estado":"EN_RUTA","fechaEvento":"2026-09-03T10:30:00","ubicacion":"Bogota"}'
+7. ENVIAR EVENTO (201 Created)
+   Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:8080/api/v1/eventos-guia" -Method POST -ContentType "application/json" -Body '{"eventId":"11111111-1111-1111-1111-111111111111","numeroGuia":"GUIA-DEMO","estado":"EN_RUTA","fechaEvento":"2026-09-03T10:30:00","ubicacion":"Bogota"}'
 
-8. Prueba Idempotencia
-
-	Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:8080/api/v1/eventos-guia" -Method POST -ContentType "application/json" 
-	-Body '{"numeroGuia":"GUIA-DUPLICADO","estado":"ENTREGADO","fechaEvento":"2026-09-01T10:30:00","ubicacion":"Cali"}'
+8. PRUEBA DE IDEMPOTENCIA (1.a vez: 201 Created, 2.a vez: 409 Conflict)
+   $body = '{"eventId":"22222222-2222-2222-2222-222222222222","numeroGuia":"GUIA-DUPLICADO","estado":"ENTREGADO","fechaEvento":"2026-09-01T10:30:00","ubicacion":"Cali"}'
+   Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:8080/api/v1/eventos-guia" -Method POST -ContentType "application/json" -Body $body
+   Invoke-WebRequest -UseBasicParsing -Uri "http://localhost:8080/api/v1/eventos-guia" -Method POST -ContentType "application/json" -Body $body
 ====================================
